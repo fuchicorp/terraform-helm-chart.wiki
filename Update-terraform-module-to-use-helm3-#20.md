@@ -3,7 +3,7 @@
 
 ### Since we want to work with helm v3 we need to install helm3
 
-## To install helm3 do next steps: 
+## To install helm3 follow next steps: 
 
 1. Under your $home directory create bin directory and install helm3:
 
