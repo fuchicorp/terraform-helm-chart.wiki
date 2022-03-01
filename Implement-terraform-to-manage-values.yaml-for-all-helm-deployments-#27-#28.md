@@ -15,221 +15,150 @@ Update the Terraform module to successfully implement terraform to manage `value
     ```
     Then created a test repo for testing purposes and avoid pushing personal data to GitHub.
     ```
-    $ mkdir test-jenk
-    $ cd test-jenk
+    $ mkdir test-repo
+    $ cd test-repo
     ```
-2. **Created a local Jenkins helm chart.**
+2. **Created a local helm chart named berbers.**
     ```
-    $ mkdir jenkins
-    $ helm create jenkins/jenkins
+    $ mkdir charts
+    $ helm create charts/berbers
     ```
-
-3. **Created necessary files to test our changes.** <br>
-    a. `output.tf` <br>
+3. **Added the remote chart repository we need.** <br>
+    For testing purposes, we will use Grafana as an example
     ```
-    output "success" {
-        value = "${module.helm_deploy_jenkins.success_output}"
-    }
+    $ helm repo add grafana https://grafana.github.io/helm-charts
+    $ helm repo update
     ```
-    b. `override-values.yaml` <br>
+4. **Created necessary files to test our changes.** <br>
+    created the `test-module.tf` and put my customized values to override the default remote `values.yaml`
+   
     ```
-    master:
-        ingress:
-            enabled: true
-            apiVersion: "extensions/v1"
-            hostName: "jenkins.internal.example.com"
-            annotations:
-                kubernetes.io/ingress.class: "internal"
-    ```
-    c. `test-jenkins-module.tf` <br>
-    ```
-    module "helm_deploy_jenkins" {
-        source                 = "../"
-        //version              = "${var.release}"
-        deployment_endpoint    = "${var.deployment_endpoint}"
-        deployment_name        = "${var.deployment_name}"
-        deployment_environment = "${var.deployment_environment}"
-        deployment_path        = "${var.deployment_path}"
-        enabled                = "${var.enabled}"
-        remote_chart           = "${var.remote_chart}"
-        release_version        = "${var.release_version}"
+    cat <<EOF >module.tf
+    module "helm_deploy_remote_grafana" {
+        source = "../"
+        //version                = "0.0.10"
+        deployment_endpoint    = "gobarbars.com"
+        deployment_name        = "grafana"
+        deployment_environment = "dev"
+        deployment_path        = "grafana/grafana"
+        enabled                = "true"
+        remote_chart           = "true"
+        release_version        = "6.22.0"
+        remote_override_values = "${data.template_file.grafana_deployment_values.rendered}"
     }
 
+    data "template_file" "grafana_deployment_values" {
+        template = <<EOF
+    replicas: 2
+    EOF
+    }
+
+    module "helm_deploy_local_berbers" {
+        source = "../"
+        //version                = "0.0.10"
+        deployment_endpoint    = "hello.gobarbars.com"
+        deployment_name        = "hello-world"
+        deployment_environment = "dev"
+        deployment_path        = "charts/hello-world"
+        enabled                = "true"
+        remote_chart           = "false"
+ 
+    }
+
+    EOF
     ```
-    d. `test.tfvars` <br>
-    ```
-    version = "0.0.10"
-    deployment_endpoint = "jenkins.fuchicorp.com"
-    deployment_name = "test-jenkins"
-    deployment_environment = "dev"
-    deployment_path = "jenkins/jenkins"
-    release_version = "2.19.0"
-    override-values-file = "override-values.yaml"
-    remote_chart = "true"
-    enabled = "true"
-    ```
-    e. `variables.tf` <br>
-    ```
-    # terraform module version
-    variable "version" {
-    description = "terraform module version"
-    }
+  
 
-    # Endpoint for the application
-    variable "deployment_endpoint" {
-    description = "Endpoint for the application"
-    }
-
-    # The name of the deployment
-    variable "deployment_name" {
-    description = "The name of the deployment"
-    }
-
-    # The name of the environment
-    variable "deployment_environment" {
-    description = "The name of the environment"
-    }
-
-    # Chart location or chart name
-    variable "deployment_path" {
-    description = "Chart location or chart name <stable/example>"
-    }
-
-    # Helm Chart version
-    variable "release_version" {
-    default = " 0.1.0 "
-    description = "helm chart version"
-    }
-
-    # The name of the override-values-file
-    variable "override-values-file" {
-    default = "override-values.yaml"
-    }
-
-    variable "remote_chart" {
-    default = "false"
-    }
-
-    variable "enabled" {
-    default = "true"
-    }
-    ```
-    
-
-
-4. **Updated the main terraform source code.** <br>
+5. **Updated the main terraform source code.** <br>
     a. [main.tf](https://github.com/fuchicorp/terraform-helm-chart/blob/master/main.tf) <br>
     Added a helm_release resource for helm_remote_deployment and some changes.
+
     ```
     locals {
-    required_values = {
-        # Deployment endpoint for ingress
-        deployment_endpoint = "${lower(var.deployment_endpoint)}"
+        required_values = {
+            # Deployment endpoint for ingress
+            deployment_endpoint = "${lower(var.deployment_endpoint)}"
 
-        # <deployment_name> for backend.tf and also release name
-        deployment_name = "${lower(var.deployment_name)}"
+        # "
+            # <deployment_name> for backend.tf and also release name
+            deployment_name = "${lower(var.deployment_name)}"
 
-        # <env_vars> for global environment variables takes map()
-        env_vars = "${trimspace(join("\n", data.template_file.env_vars.*.rendered))}"
+            # <env_vars> for global environment variables takes map()
+            env_vars = "${trimspace(join("\n", data.template_file.env_vars.*.rendered))}"
+        }
+
+        # When all requred values all deffined then also will incloude users values
+        template_all_values = "${merge(local.required_values, var.template_custom_vars)}"
+        timeout             = "${var.timeout}"
+        recreate_pods       = "${var.recreate_pods}"
     }
-
-    # When all requred values all deffined then also will incloude users values
-    template_all_values = "${merge(local.required_values, var.template_custom_vars)}"
-    timeout             = "${var.timeout}"
-    recreate_pods       = "${var.recreate_pods}"
-    }
-
-
 
     # template_file.env_vars just converting to right values
     data "template_file" "env_vars" {
-    count    = "${length(keys(var.env_vars))}"
-    template = "  $${key}: \"$${value}\""
+        count    = "${length(keys(var.env_vars))}"
+        template = "  $${key}: \"$${value}\""
 
-    vars {
-        key   = "${element(keys(var.env_vars), count.index)}"
-        value = "${element(values(var.env_vars), count.index)}"
-    }
+        vars {
+            key   = "${element(keys(var.env_vars), count.index)}"
+            value = "${element(values(var.env_vars), count.index)}"
+        }
     }
 
     # template_file.chart_values_template actual values.yaml file from charts
     data "template_file" "local_chart_values_template" {
-    count    = "${var.enabled == "true" && var.remote_chart == "false" ? 1 : 0}"
-    template = "${file("${var.deployment_path}/values.yaml")}"
-    vars     = "${local.template_all_values}"
+        count    = "${var.enabled == "true" && var.remote_chart == "false" ? 1 : 0}"
+        template = "${file("${var.deployment_path}/${var.values}")}"
+        vars     = "${local.template_all_values}"
     }
 
-    # This resource was disabled and moved to output please see the ticket
-    # https://github.com/fuchicorp/terraform-helm-chart/issues/21
-    # resource "local_file" "deployment_values" {
-    #   content  = "${trimspace(data.template_file.local_chart_values_template.0.rendered)}"
-    #   filename = "${path.module}/${var.deployment_name}-values.yaml"
-    # }
-
     output "deployment_values" {
-    value       = "${data.template_file.local_chart_values_template.*.rendered}"
-    description = "This output is for storing values.yaml"
+        value       = "${data.template_file.local_chart_values_template.*.rendered}"
+        description = "This output is for storing values.yaml"
     }
 
     locals {
-    trigger = "${var.trigger == "UUID" ? uuid() : var.trigger}"
+        trigger = "${var.trigger == "UUID" ? uuid() : var.trigger}"
     }
 
     # helm_release.helm_deployment is actual helm deployment
     resource "helm_release" "helm_local_deployment" {
-    count         = "${var.enabled == "true" && var.remote_chart == "false" ? 1 : 0}"
-    name          = "${var.deployment_name}-${var.deployment_environment}"
-    namespace     = "${var.deployment_environment}"
-    chart         = "${var.deployment_path}"
-    timeout       = "${local.timeout}"
-    recreate_pods = "${local.recreate_pods}"
-    version       = "${var.release_version}"
+        count         = "${var.enabled == "true" && var.remote_chart == "false" ? 1 : 0}"
+        name          = "${var.deployment_name}-${var.deployment_environment}"
+        namespace     = "${var.deployment_environment}"
+        chart         = "${var.deployment_path}"
+        timeout       = "${local.timeout}"
+        recreate_pods = "${local.recreate_pods}"
+        version       = "${var.release_version}"
 
-    values = [
-        "${trimspace(data.template_file.local_chart_values_template.rendered)}",
-    ]
-    }
-
-
-    # template_file.chart_values_template actual values.yaml file from charts
-    data "template_file" "remote_chart_values_template" {
-    count    = "${var.enabled == "true" && var.remote_chart == "true" ? 1 : 0}"
-    template = "${file("${var.override-values-file}")}"
-    vars     = "${local.template_all_values}"
+        values = [
+            "${trimspace(data.template_file.local_chart_values_template.rendered)}",
+        ]
     }
 
     resource "helm_release" "helm_remote_deployment" {
-    count         = "${var.enabled == "true" && var.remote_chart == "true" ? 1 : 0}"
-    name          = "${var.deployment_name}-${var.deployment_environment}"
-    namespace     = "${var.deployment_environment}"
-    chart         = "${var.deployment_path}"
-    timeout       = "${local.timeout}"
-    recreate_pods = "${local.recreate_pods}"
-    version       = "${var.release_version}"
+        count         = "${var.enabled == "true" && var.remote_chart == "true" ? 1 : 0}"
+        name          = "${var.deployment_name}-${var.deployment_environment}"
+        namespace     = "${var.deployment_environment}"
+        chart         = "${var.deployment_path}"
+        timeout       = "${local.timeout}"
+        recreate_pods = "${local.recreate_pods}"
+        version       = "${var.release_version}"
 
-    values = [
-        "${trimspace(data.template_file.remote_chart_values_template.rendered)}",
-    ]
+        values = [ 
+            "${var.remote_override_values}" 
+        ]
     }
     ```
     b. [variables.tf](https://github.com/fuchicorp/terraform-helm-chart/blob/master/variables.tf) <br>
     Added the following variables to existing ones
     ```
-    # The name of the override-values-file file
-    variable "override-values-file" {
-        default = "override-values.yaml"
-        description = "file to be created to override and customize default remote helm chart values.yaml"
-    }
-
     variable "remote_chart" {
         default = "false"
     }
 
-    variable "overide_values" {
-        type = "list"
-        default = [
-            ""
-        ]
+    variable "remote_override_values" {
+        default = ""
+        description = "-(Optional)"
     }
     ```
     
@@ -241,19 +170,21 @@ Update the Terraform module to successfully implement terraform to manage `value
 ## Testing our Terraform Helm Chart. <br>
 Once we are done customizing our code then we can try installing/deploying our app to the dev environment by running the following commands
 ```
-$ cd ~/terraform-helm-chart/test-jenk 
+$ cd ~/terraform-helm-chart/test-repo 
 $ terraform init
-$ terraform apply --var-file=test.tfvars
+$ terraform apply
 ```
 And check our deployment status by running the following commands
 ```
 $ helm ls --all  -n dev      
-$ helm status -n dev test-jenkins-dev
+$ helm status -n dev grafana-dev
+$ helm status -n dev berbers-dev
+
 ````
 In the end, we can destroy our deployed chart using
 ```
 $ terraform init
-$ terraform apply --var-file=test.tfvars
+$ terraform destroy
 ```
 
 
@@ -261,32 +192,52 @@ $ terraform apply --var-file=test.tfvars
 ## Results
 We had the following output
 ```
-╰─$ helm status -n dev test-jenkins-dev
+╰─$ helm status -n dev grafana-dev
 
-NAME: test-jenkins-dev
-LAST DEPLOYED: Wed Feb 23 17:09:25 2022
+NAME: grafana-dev
+LAST DEPLOYED: Tue Mar  1 13:09:22 2022
 NAMESPACE: dev
-STATUS: pending-install
+STATUS: deployed
 REVISION: 1
 NOTES:
 1. Get your 'admin' user password by running:
-  printf $(kubectl get secret --namespace dev test-jenkins-hahahahahah-dev -o jsonpath="{.data.jenkins-admin-password}" | base64 --decode);echo
 
-2. Visit http://jenkins.internal.example.com
+   kubectl get secret --namespace dev grafana-dev -o jsonpath="{.data.admin-password}" | base64 --decode ; echo
+
+2. The Grafana server can be accessed via port 80 on the following DNS name from within your cluster:
+
+   grafana-dev.dev.svc.cluster.local
+
+   Get the Grafana URL to visit by running these commands in the same shell:
+
+     export POD_NAME=$(kubectl get pods --namespace dev -l "app.kubernetes.io/name=grafana,app.kubernetes.io/instance=grafana-dev" -o jsonpath="{.items[0].metadata.name}")
+     kubectl --namespace dev port-forward $POD_NAME 3000
 
 3. Login with the password from step 1 and the username: admin
-
-4. Use Jenkins Configuration as Code by specifying configScripts in your values.yaml file, see documentation: http://jenkins.internal.example.com/configuration-as-code and examples: https://github.com/jenkinsci/configuration-as-code-plugin/tree/master/demos
-
-For more information on running Jenkins on Kubernetes, visit:
-https://cloud.google.com/solutions/jenkins-on-container-engine
-For more information about Jenkins Configuration as Code, visit:
-https://jenkins.io/projects/jcasc/
-
-
-NOTE: Consider using a custom image with pre-installed plugins
+#################################################################################
+######   WARNING: Persistence is disabled!!! You will lose your data when   #####
+######            the Grafana pod is terminated.                            #####
+#################################################################################
 ```
 we can check if our app is up and running by following the instructions above and checking our deployment_endpoint. 
 <br><br>
 
-## **We successfully deployed our app using terraform helm chart.** <br>
+## **We successfully deployed our app using terraform helm chart.** <br><br>
+
+
+# Upcoming Tickets
+After updating our terraform module, we created the following tickets to integrate using remote charts.
+
+[**Ticket #713: Update Jenkins helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/713) <br>
+[**Ticket #714: Update Grafana helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/714) <br>
+[**Ticket #715: Update Cert Manager helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/715) <br>
+[**Ticket #716: Update external-dns helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/716) <br>
+[**Ticket #717: Update ingress-controller helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/717) <br>
+[**Ticket #718: Update kubernetes-dashboard helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/718) <br>
+[**Ticket #719: Update prometheus helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/719) <br>
+[**Ticket #720: Update rancher helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/720) <br>
+[**Ticket #721: Update sonarqube helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/721) <br>
+[**Ticket #722: Update nexus helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/722) <br>
+[**Ticket #723: Update spinnaker helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/723) <br>
+[**Ticket #724: Update vault helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/724) <br>
+[**Ticket #725: Update waypoint helm chart to use the remote charts**](https://github.com/fuchicorp/common_tools/issues/725) <br>
