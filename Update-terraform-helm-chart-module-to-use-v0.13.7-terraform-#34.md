@@ -11,18 +11,22 @@ These are the steps to properly update helm chart module to terraform 0.13.7:
 
 2. Run ` terraform init ` and modify the code so it doesn't show any problems 
 
-3. Update the ` variables.tf ` file to use the new terraform syntax:
+3. Update the ` variables.tf ` file and ` main.tf ` file to use the new terraform syntax:
 
 ### Before:
+
 ![image](https://user-images.githubusercontent.com/90487278/173130198-0898944f-25c9-4b22-9fcc-ef2dc3066fa6.png)
+` main.tf ` file 
+![image](https://user-images.githubusercontent.com/90487278/173138166-b79ad79d-162d-4548-ad04-ea709464886a.png)
+
 ### After:
+
 ![image](https://user-images.githubusercontent.com/90487278/173130355-0e2554dd-3aed-40c1-b2f8-9462a167dc40.png)
 
 
-# Notes:
-In Terraform 0.13, quotes, dollar sign and curly brackets were deprecated
-
-# Create a local and remote helm chart:
+![image](https://user-images.githubusercontent.com/90487278/173138202-cbc87652-d352-4024-bd0f-645e41abb343.png)
+ 
+# Test the changes and create a local and remote helm chart:
 - create a ` test-module ` folder 
 - create a ` module-test.tf ` file inside the ` test-module ` folder and add the following code:
 ```
