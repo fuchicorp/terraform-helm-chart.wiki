@@ -1,4 +1,4 @@
-# Goals:
+# Goal:
 
 Update the terraform helm chart module to support the v0.13.7 version of terraform to deploy local and remote charts
 
