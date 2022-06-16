@@ -65,3 +65,9 @@ module "helm_deploy_local" {
 
 ![image](https://user-images.githubusercontent.com/90487278/173136182-730a9096-fbb9-4c0e-8751-cb2cadd99c1e.png)
 
+LINKS
+https://discuss.hashicorp.com/t/plan-showing-0-to-add-0-to-change-0-to-destroy/21198
+https://registry.terraform.io/modules/fuchicorp/chart/helm/latest
+https://github.com/fuchicorp/terraform-helm-chart
+https://www.terraform.io/language/modules/develop/providers
+https://github.com/fuchicorp/terraform-helm-chart/pull/35/commits/a4a55df1a471797b9657ed81dccef5b8f7055013
