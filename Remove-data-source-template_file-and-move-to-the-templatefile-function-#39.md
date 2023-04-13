@@ -21,10 +21,7 @@ Remove the `template_file` data source from the helm chart terraform module. We 
     Lines above should be changed to:
     ```
     values = [
-      trimspace(templatefile("${var.deployment_path}/${var.values}",
-      {
-      "template_all_values"=local.template_all_values
-      })),
+      trimspace(templatefile("${var.deployment_path}/${var.values}", local.template_all_values))
     ]
     ```
     Delete data source part:
